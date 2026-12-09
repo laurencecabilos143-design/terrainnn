@@ -1,0 +1,39 @@
+name: Build mod
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Unzip the project if a zip was uploaded
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do unzip -o -q "$z" -d unpacked; done
+          FILE=$(find . -name build.gradle -not -path '*/build/*' | head -n 1)
+          if [ -z "$FILE" ]; then echo "No build.gradle found. Upload the project zip to the repository."; exit 1; fi
+          echo "PROJECT=$(dirname "$FILE")" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: gradle build --no-daemon --stacktrace
+        working-directory: ${{ env.PROJECT }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: highvalleys-mod
+          path: ${{ env.PROJECT }}/build/libs/*.jar
+          if-no-files-found: error
+          
